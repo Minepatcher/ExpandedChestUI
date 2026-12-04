@@ -8,8 +8,6 @@ namespace ExpandedChestUI.Util
 {
     public static class ExpandedInventoryUtility
     {
-        public static bool IsPlayerInventory;
-        
         [SuppressMessage("ReSharper", "PossiblyImpureMethodCallOnReadonlyVariable")]
         public static void UpdateInventorySpace(
             in InventoryHandlerShared inventoryHandlerShared,
@@ -65,24 +63,30 @@ namespace ExpandedChestUI.Util
             if (InventoryUtility.CheckIfCanOnlyContainOneItemPerSlot(
                     inventoryHandlerShared.inventoryLookup[inventoryTo]))
                 return;
-            if (isToPlayerInventory) IsPlayerInventory = true;
+            
             bool buffer = inventoryHandlerShared.lockedObjectsBufferLookup.TryGetBuffer(inventoryFrom, out var dynamicBuffer1);
             var inventoryBuffer1 = inventoryHandlerShared.inventoryLookup[inventoryFrom];
+            var inventoryBuffer2 = inventoryHandlerShared.inventoryLookup[inventoryTo];
             foreach (var bufferItem in inventoryBuffer1)
             {
                 int size = bufferItem.size;
                 var dynamicBuffer3 = inventoryHandlerShared.containedObjectsBufferLookup[inventoryFrom];
-                for (int startIndex = bufferItem.startIndex + (bufferItem.startIndex == 0 && isFromPlayerInventory ? 10 : 0);
-                     startIndex < bufferItem.startIndex + size; ++startIndex)
+                int indexToHint = isToPlayerInventory ? 10 : -1;
+                for (int index = bufferItem.startIndex + (bufferItem.startIndex == 0 && isFromPlayerInventory ? 10 : 0);
+                     index < bufferItem.startIndex + size; ++index)
                 {
-                    if (buffer && dynamicBuffer1[startIndex].Value) continue;
-                    var objectData = dynamicBuffer3[startIndex].objectData;
-                    if (objectData.objectID != ObjectID.None)
-                        InventoryUtility.TryMove(in inventoryHandlerShared, inventoryFrom, startIndex, inventoryTo,
-                            -1, -1);
+                    if (isToPlayerInventory && indexToHint >= inventoryBuffer2[0].size) break;
+                    if (buffer && dynamicBuffer1[index].Value) continue;
+                    var containedObjectsBuffer1 = dynamicBuffer3[index];
+                    if (containedObjectsBuffer1.objectData.objectID == ObjectID.None) continue;
+                    int slotToAddTo = InventoryUtility.TryFindSlotToAddTo(in inventoryHandlerShared, containedObjectsBuffer1.objectID, inventoryTo, indexToHint, -1, containedObjectsBuffer1.variation);
+                    if (isToPlayerInventory && slotToAddTo < 10) continue;
+                    InventoryUtility.TryMove(in inventoryHandlerShared, inventoryFrom, index, inventoryTo,
+                        isToPlayerInventory ? slotToAddTo : -1, -1);
+                    if(isToPlayerInventory) indexToHint++;
+
                 }
             }
-            IsPlayerInventory = false;
         }
 
         [SuppressMessage("ReSharper", "PossiblyImpureMethodCallOnReadonlyVariable")]

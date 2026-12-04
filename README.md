@@ -42,4 +42,4 @@ Here's a list of mods that use Expanded Chest UI, check them out!
 Yes! This mod has full controller support.
 
 ## Does this mod go in my server?
-- Only if another mod requires it as a dependency, otherwise no. This mod is client-side only.
+- Yes.

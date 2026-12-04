@@ -15,15 +15,17 @@ MonoBehaviour:
   metadata:
     guid: f8a04e7b4ea8494da9420f449009c107
     name: ExpandedChestUI
+    version: 1.2.1
     displayName: 
     skipSafetyChecks: 0
     disableScripts: 0
     accessesExtraAssemblies: 1
     disableHarmonyPatching: 0
-    requiredOn: 0
+    requiredOn: 3
     files: []
     dependencies: []
   modPath: Assets\ExpandedChestUIPackage\ExpandedChestUI
+  steamThumbnailPath: D:/Unity/Core-Keeper-Mods/Assets/Icon/expandedchestui.png
   forceReimport: 1
   buildBundles: 1
   cacheBundles: 0

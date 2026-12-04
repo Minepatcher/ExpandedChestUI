@@ -84,11 +84,8 @@ crashlytics-build.properties
 /[Aa]ssets/Plugins*
 /[Aa]ssets/Unity*
 /[Aa]ssets/Resources*
+/[Aa]ssets/UniversalRenderPipelineGlobalSettings.asset*
+/[Aa]ssets/DefaultVolumeProfile.asset*
 /[Pp]ackages*
 /[Pp]rojectSettings*
-/ImportedGameFolders*
-/[Aa]ssets/ScriptableDataExamples.zip*
-/[Aa]ssets/UniversalRenderPipelineGlobalSettings.asset*
-/[Aa]ssets/Examples.zip*
-/[Aa]ssets/DefaultVolumeProfile.asset*
 /PugModUploader*

@@ -1,3 +1,9 @@
+### v1.2.1
+- Updated for CK 1.3.1
+- Fixed new Pet Achievement Updates
+- Added new Vehicle Achievement compatability
+- TakeAllItems is now within the MoveAllItems utility method where it used to be within a harmony patch.
+
 ### v1.2.0
 - Updated for CK 1.2.1
 - Added the Label and Label Options to Chest

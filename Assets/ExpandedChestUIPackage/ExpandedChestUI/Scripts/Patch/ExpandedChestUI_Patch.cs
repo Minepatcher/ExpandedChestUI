@@ -3,12 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using ExpandedChestUI.Component;
-using ExpandedChestUI.Util;
 using HarmonyLib;
-using Inventory;
 using PugMod;
-using Unity.Entities;
-using Unity.Mathematics;
 using Object = UnityEngine.Object;
 
 // ReSharper disable once CheckNamespace
@@ -79,110 +75,6 @@ namespace ExpandedChestUI.Patch
             playerInvUI.topUIElements.Add(newInventoryUI);
 
             ExpandedChestUIMod.Log.LogInfo($"{ExpandedChestUIMod.FriendlyName} loaded successfully");
-        }
-
-        [HarmonyPatch(typeof(InventoryUtility), "TryFindSlotToAddTo")]
-        [HarmonyPrefix]
-        [SuppressMessage("ReSharper", "InconsistentNaming")]
-        [SuppressMessage("ReSharper", "PossiblyImpureMethodCallOnReadonlyVariable")]
-        private static bool TryFindSlotToAddTo_Prefix(ref int __result,
-            in InventoryHandlerShared inventoryHandlerShared,
-            ObjectID objectID,
-            Entity inventoryEntity,
-            int indexHint,
-            int endIndex,
-            int variation,
-            bool isQuickStacking = false)
-        {
-            if (!ExpandedInventoryUtility.IsPlayerInventory) return true;
-            var inventoryBuffer1 = inventoryHandlerShared.inventoryLookup[inventoryEntity];
-            var inventorySlotsRequirements =
-                inventoryHandlerShared.inventorySlotRequirementBufferLookup[inventoryEntity];
-            bool flag1 = inventoryHandlerShared.playerGhostLookup.HasComponent(inventoryEntity);
-            bool flag2 = isQuickStacking;
-            var dynamicBuffer1 = inventoryHandlerShared.containedObjectsBufferLookup[inventoryEntity];
-            bool buffer =
-                inventoryHandlerShared.lockedObjectsBufferLookup.TryGetBuffer(inventoryEntity, out var dynamicBuffer2);
-            bool flag3 = !InventoryUtility.CheckIfCanOnlyContainOneItemPerSlot(inventoryBuffer1);
-            int num1 = -1;
-            int num2 = -1;
-            for (int index = 0; index < inventoryBuffer1.Length; ++index)
-            {
-                var inventoryBuffer2 = inventoryBuffer1[index];
-                int startIndex = index == 0 && ExpandedInventoryUtility.IsPlayerInventory ? 10 : 0;
-                bool flag4 = false;
-                bool flag5 =
-                    PugDatabase.GetEntityObjectInfo(objectID, inventoryHandlerShared.databaseBankCD.databaseBankBlob)
-                        .isStackable && !InventoryUtility.CheckIfCantAddObjectsToInventory(inventoryBuffer1, indexHint);
-                int num3 = endIndex;
-                int size = inventoryBuffer2.size;
-                int num4;
-                if (num3 == -1 && indexHint >= size)
-                {
-                    num4 = indexHint;
-                    num3 = indexHint + 1;
-                }
-                else if (num3 <= size)
-                {
-                    num4 = inventoryBuffer2.startIndex;
-                    num3 = inventoryBuffer2.startIndex + size;
-                }
-                else
-                    num4 = math.max(inventoryBuffer2.startIndex, indexHint);
-
-                num4 = math.max(num4, startIndex);
-
-                var primaryPrefabEntity = PugDatabase.GetPrimaryPrefabEntity(objectID,
-                    inventoryHandlerShared.databaseBankCD.databaseBankBlob, variation);
-                var categoryTagsLookup =
-                    inventoryHandlerShared.objectCategoryTagsLookup;
-                ObjectCategoryTagsCD objectCategoryTagsCd;
-                if (!categoryTagsLookup.HasComponent(primaryPrefabEntity))
-                {
-                    objectCategoryTagsCd = new ObjectCategoryTagsCD();
-                }
-                else
-                {
-                    categoryTagsLookup = inventoryHandlerShared.objectCategoryTagsLookup;
-                    objectCategoryTagsCd = categoryTagsLookup[primaryPrefabEntity];
-                }
-
-                var objectTagCD = objectCategoryTagsCd;
-                for (int checkSpecificIndexOnly = num4; checkSpecificIndexOnly < num3; ++checkSpecificIndexOnly)
-                {
-                    if (flag1 & isQuickStacking)
-                        flag2 = (index != 0 || checkSpecificIndexOnly >= 10) && isQuickStacking;
-                    if (isQuickStacking & buffer && dynamicBuffer2[checkSpecificIndexOnly].Value ||
-                        !InventoryUtility.ObjectIsValidToPutInInventory(inventorySlotsRequirements, objectTagCD,
-                            objectID, inventoryBuffer1, inventoryHandlerShared.overrideAlwaysAllowToBeTrashedLookup,
-                            out int indexFulfillingRequirements, inventoryHandlerShared.databaseBankCD,
-                            checkSpecificIndexOnly)) continue;
-                    var objectId = dynamicBuffer1[checkSpecificIndexOnly].objectData.objectID;
-                    bool flag6 = flag3 & flag5 && objectId == objectID &&
-                                 dynamicBuffer1[checkSpecificIndexOnly].objectData.variation == variation &&
-                                 dynamicBuffer1[checkSpecificIndexOnly].objectData.amount < 9999;
-                    if (num1 == -1 && objectId == ObjectID.None || !flag4 & flag6)
-                    {
-                        num1 = checkSpecificIndexOnly;
-                        flag4 = flag6;
-                    }
-
-                    if (objectId == ObjectID.None && indexFulfillingRequirements > -1 && num2 == -1)
-                        num2 = indexFulfillingRequirements;
-                    if ((indexHint != checkSpecificIndexOnly || !(objectId == ObjectID.None | flag6)) &&
-                        !(indexHint < checkSpecificIndexOnly & flag6)) continue;
-                    if (!flag2 || indexFulfillingRequirements != -1)
-                    {
-                        __result = checkSpecificIndexOnly;
-                        return false;
-                    }
-
-                    num1 = checkSpecificIndexOnly;
-                }
-            }
-
-            __result = num2 == -1 ? num1 : num2;
-            return false;
         }
 
         [HarmonyPatch(typeof(PlayerController), "UpdateInventoryStuff")]

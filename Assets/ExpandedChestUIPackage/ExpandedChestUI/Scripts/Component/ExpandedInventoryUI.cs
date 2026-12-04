@@ -15,6 +15,7 @@ namespace ExpandedChestUI.Component
         public ButtonUIElement optionalSplitStackButton;
         public ButtonUIElement optionalToInventoryButton;
         public ButtonUIElement optionalTakeAllButton;
+        // ReSharper disable once InconsistentNaming
         public SpriteRenderer backgroundSR2;
         public GameObject root;
         private GameObject Root => root;
@@ -33,6 +34,10 @@ namespace ExpandedChestUI.Component
         public override int MAX_ROWS => maxRows;
 
         private static PlayerController Player => Manager.main.player;
+        
+        private readonly HashSet<ObjectID> _cachedVehicleTypes = new();
+        private readonly Dictionary<ObjectID, HashSet<int>> _cachedPetSkinsMap = new();
+        private readonly List<HashSet<int>> _hashSetPool = new();
 
         protected override void Awake()
         {
@@ -86,7 +91,8 @@ namespace ExpandedChestUI.Component
         private void Update()
         {
             if (!isShowing || !autoPositionSlots) return;
-            TriggerInventoryAchievements();
+            TriggerVehiclesInventoryAchievement();
+            TriggerPetColorsInventoryAchievement();
             if (!SlotsNeedsRefresh()) return;
             MarkSlotsAsDirty();
         }
@@ -203,34 +209,75 @@ namespace ExpandedChestUI.Component
                 _ => objectID
             };
         }
-
-        private void TriggerInventoryAchievements()
+        
+        private static bool TryGetSkinIndex(ObjectID petObjectID, DataBlockAddress skinID, out int index)
         {
-            if (containerType != ItemSlotsUIContainerType.ChestInventory
-                || Manager.achievements.HasTriggeredAchievement(AchievementID.PetColors))
+            var buffer = PugDatabase.GetBuffer<PetSkinPoolBuffer>(petObjectID);
+            for (int index1 = 0; index1 < buffer.Length; ++index1)
+            {
+                if (buffer[index1].skinID != skinID) continue;
+                index = index1;
+                return true;
+            }
+            index = -1;
+            return false;
+        }
+
+        private void TriggerPetColorsInventoryAchievement()
+        {
+            if (containerType != ItemSlotsUIContainerType.ChestInventory || Manager.achievements.HasTriggeredAchievement(AchievementID.PetColors))
                 return;
-            var dictionary = new Dictionary<ObjectID, HashSet<int>>();
+            _cachedPetSkinsMap.Clear();
+            int index1 = 0;
             foreach (var itemSlot in itemSlots)
             {
-                var expandedSlot = (ExpandedInventorySlotUI)itemSlot;
-                if (!expandedSlot.isShowing) continue;
-                var containedObject = expandedSlot.GetContainedObject();
+                if (!itemSlot.isShowing) continue;
+                var containedObject = itemSlot.GetContainedObject();
                 var objectId = containedObject.objectID;
-                if (!InventoryHandler.TryGetExtraInventoryData(containedObject.auxDataIndex, out PetSkinCD data))
-                    continue;
+                if (!InventoryHandler.TryGetExtraInventoryData(containedObject.auxDataIndex, out PetSkinCD data)) continue;
                 var objectIdCategory = GetPetObjectIDCategory(objectId);
-                if (!dictionary.ContainsKey(objectIdCategory))
-                    dictionary.Add(objectIdCategory, new HashSet<int>());
-                dictionary[objectIdCategory]
-                    .Add(objectIdCategory == ObjectID.PetSlimeBlob ? (int)objectId : data.skinIndex);
+                if (!_cachedPetSkinsMap.TryGetValue(objectIdCategory, out var intSet))
+                {
+                    if (index1 < _hashSetPool.Count)
+                    {
+                        intSet = _hashSetPool[index1];
+                        intSet.Clear();
+                    }
+                    else
+                    {
+                        intSet = new HashSet<int>();
+                        _hashSetPool.Add(intSet);
+                    }
+                    _cachedPetSkinsMap.Add(objectIdCategory, intSet);
+                    ++index1;
+                }
+                int index2 = (int) objectId;
+                if (objectIdCategory == ObjectID.PetSlimeBlob || TryGetSkinIndex(objectIdCategory, data.currentSkin, out index2))
+                    intSet.Add(index2);
             }
-
-            foreach (var (key, intSet) in dictionary)
+            foreach (var (key, intSet) in _cachedPetSkinsMap)
             {
-                var petSkinInfo = Manager.ui.petInfosTable.GetPetSkinInfo(key);
-                if (petSkinInfo == null ||
-                    intSet.Count < (key == ObjectID.PetSlimeBlob ? 5 : petSkinInfo.skins.Count)) continue;
+                var buffer = PugDatabase.GetBuffer<PetSkinPoolBuffer>(key);
+                if (buffer.Length == 0 || intSet.Count < (key == ObjectID.PetSlimeBlob ? 5 : buffer.Length)) continue;
                 Manager.achievements.TriggerAchievement(AchievementID.PetColors);
+                break;
+            }
+        }
+        
+        private void TriggerVehiclesInventoryAchievement()
+        {
+            if (containerType != ItemSlotsUIContainerType.ChestInventory || Manager.achievements.HasTriggeredAchievement(AchievementID.Vehicles))
+                return;
+            _cachedVehicleTypes.Clear();
+            foreach (var itemSlot in itemSlots)
+            {
+                int num = 3;
+                if (!itemSlot.isShowing) continue;
+                var objectId = itemSlot.GetContainedObject().objectID;
+                if (!PugDatabase.HasComponent<VehicleCD>(objectId)) continue;
+                _cachedVehicleTypes.Add(objectId);
+                if (_cachedVehicleTypes.Count < num) continue;
+                Manager.achievements.TriggerAchievement(AchievementID.Vehicles);
                 break;
             }
         }
